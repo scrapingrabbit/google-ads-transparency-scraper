@@ -1,8 +1,8 @@
 # Google Ads Transparency scraper
 
-Save the Google ads of a company or website as a CSV file, and see which ones started since last time.
+Save the Google ads of a company or website as a CSV file, and see which ones started since last time. Or check a whole list of websites: [which ones have Google ads?](#which-websites-on-a-list-have-google-ads)
 
-One Python file, no packages to install. It reads the public [Google Ads Transparency Center](https://adstransparency.google.com) through the [ScrapingRabbit API](https://scrapingrabbit.com/apis/google-ads-transparency), so you need no browser and no proxies.
+Plain Python, no packages to install. It reads the public [Google Ads Transparency Center](https://adstransparency.google.com) through the [ScrapingRabbit API](https://scrapingrabbit.com/apis/google-ads-transparency), so you need no browser and no proxies.
 
 ## Use it
 
@@ -35,7 +35,33 @@ The second command also prints the ads that started after Monday's run, with the
 
 Ads come in order of last shown, so a new ad can be on a page you did not read. More `--pages` find more of them.
 
-## What you get
+## Which websites on a list have Google ads?
+
+`who_advertises.py` takes a file with one website per line and tells you which ones have ads on Google:
+
+```bash
+python who_advertises.py websites.txt
+python who_advertises.py websites.txt --region us --limit 500 --out us.csv
+```
+
+| Column | Meaning |
+| --- | --- |
+| `website`, `region` | What you asked for. An empty region means anywhere |
+| `has_ads` | `yes` or `no` |
+| `ads_min`, `ads_max` | The range Google gives for the number of ads. Empty when it gives none |
+| `last_shown` | Latest day one of the first 40 ads was shown (UTC). An ad can be months old, so look at this day before you write that a company advertises now |
+| `advertisers` | Names behind the first 40 ads. An agency or a shop can be among them |
+| `link` | The website in the Transparency Center |
+
+- **`yes` means that ads link to this website, not that its owner pays for them.** In our test the ads for `notion.so` came from six advertisers, and only one of them had Notion in its name. Anyone can publish a page there and advertise it. Compare `advertisers` with the company you are looking for.
+- **Use the main website.** Google lists the ads of nike.com under `nike.com`: in our test `shop.nike.com` came back as `no`. The script says so next to such a `no`.
+- Each website is one API call: 10 credits, with or without ads. A call that the API cannot answer is free.
+- It stops after 50 websites unless you set `--limit`.
+- Every answer is saved at once. Run the same command again and it asks only for the websites that are missing. When a row of the file is damaged, it says so and stops before the first call.
+- Links, `www.` and repeated lines are cleaned up. In a CSV file the website has to be in the first column. Save files from Excel as "CSV UTF-8".
+- Write names with letters like ü in their `xn--` form.
+
+## What you get for one website
 
 | Column | Meaning |
 | --- | --- |

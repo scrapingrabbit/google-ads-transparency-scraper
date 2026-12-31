@@ -4,6 +4,7 @@
     export SCRAPINGRABBIT_API_KEY=...
     python google_ads.py nike.com
     python google_ads.py nike.com --region us --format text --pages 10
+    python google_ads.py nike.com --format text --text
     python google_ads.py nike.com --out today.csv --compare last-week.csv
 
 Needs Python 3.9 or newer and no packages.
@@ -22,6 +23,7 @@ import urllib.request
 
 USER_AGENT = "google-ads-transparency-example"
 COLUMNS = ["creative_id", "advertiser_id", "advertiser", "format", "domain", "first_shown", "last_shown", "total_days_shown", "image", "link"]
+TEXT_COLUMNS = ["headline", "description", "display_url", "text_status"]
 
 # ---- Calling the API: this part is the same in all our examples. ----
 # The variable is only for the tests. Your key is sent to the address in it, so do not set it.
@@ -90,13 +92,15 @@ def message_of(error):
 # ---- End of the part that is the same. ----
 
 
-def pages_of(target, key, region=None, ad_format=None, pages=3):
+def pages_of(target, key, region=None, ad_format=None, pages=3, text=False):
     """Yields the ads of a domain or an advertiser id as lists of up to 40. One page is one API call."""
     params = {"advertiser_id" if re.fullmatch(r"AR[0-9]{15,25}", target) else "domain": target}
     if region:
         params["region"] = region
     if ad_format:
         params["format"] = ad_format
+    if text:
+        params["text"] = "true"
     for page in range(1, pages + 1):
         data = get("/google/ads-transparency/ads", params, key, "ads")
         yield data["ads"]
@@ -124,12 +128,17 @@ def check_out(path):
         open(path, "a").close()
 
 
-def write_csv(path, ads):
+def with_words(ad):
+    """The words of an ad come as one object, or null when they could not be read. In the file they are columns."""
+    return {**(ad.get("text") or {}), **ad}
+
+
+def write_csv(path, ads, columns):
     # Excel needs the mark that utf-8-sig puts at the start, or it shows é as Ã©.
     with open(path, "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.writer(file)
-        writer.writerow(COLUMNS)
-        writer.writerows([cell(ad.get(column)) for column in COLUMNS] for ad in ads)
+        writer.writerow(columns)
+        writer.writerows([cell(ad.get(column)) for column in columns] for ad in map(with_words, ads))
 
 
 def read_old(path):
@@ -148,6 +157,7 @@ def main():
     parser.add_argument("target", help="a domain like nike.com, or an advertiser id like AR16735076323512287233")
     parser.add_argument("--region", help="two-letter country code: only ads shown there, for example us")
     parser.add_argument("--format", choices=["text", "image", "video"], help="only this kind of ad")
+    parser.add_argument("--text", action="store_true", help="also save the words of text ads (slower)")
     parser.add_argument("--pages", type=int, default=3, help="most pages to read, 40 ads each (default 3)")
     parser.add_argument("--out", default="ads.csv", help="file to write, an existing one is replaced (default ads.csv)")
     parser.add_argument("--compare", metavar="OLD.csv", help="an earlier file: print the ads that started after it")
@@ -164,7 +174,7 @@ def main():
 
     ads, pages_read, failure = {}, 0, None
     try:
-        for page in pages_of(options.target, key, options.region, options.format, options.pages):
+        for page in pages_of(options.target, key, options.region, options.format, options.pages, options.text):
             pages_read += 1
             # Ads can move between pages while we read, so an ad may come twice.
             ads.update((ad["creative_id"], ad) for ad in page)
@@ -178,7 +188,7 @@ def main():
         out = os.path.splitext(out)[0] + ".incomplete.csv"
         failure += f"\n{options.out} stays as it was."
     try:
-        write_csv(out, ads.values())
+        write_csv(out, ads.values(), COLUMNS + TEXT_COLUMNS if options.text else COLUMNS)
     except OSError as error:
         sys.exit(f"Failed: {error}")
     print(f"{len(ads)} ads saved to {out}")

@@ -83,6 +83,22 @@ class GoogleAds(unittest.TestCase):
             self.run_script(lambda *_: page([ad(1)]), target=target)
             self.assertEqual(self.server.calls[0][0], {name: target})
 
+    def test_adds_the_words_of_the_ads_when_asked(self):
+        words = {"headline": "=Shoes", "description": "Free returns", "display_url": None, "source": "image"}
+        ads = [{**ad(1), "text": words, "text_status": "read"}, {**ad(2), "text": None, "text_status": "unreadable"}, ad(3)]
+        result = self.run_script(lambda query, _: page(ads), "--text")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.server.calls[0][0]["text"], "true")
+        with open(self.out, newline="", encoding="utf-8-sig") as file:
+            rows = [[row[name] for name in ("headline", "description", "display_url", "text_status")] for row in csv.DictReader(file)]
+        self.assertEqual(rows, [["'=Shoes", "Free returns", "", "read"], ["", "", "", "unreadable"], ["", "", "", ""]])
+
+    def test_without_text_the_file_and_the_call_stay_as_they_were(self):
+        self.run_script(lambda query, _: page([ad(1)]))
+        self.assertNotIn("text", self.server.calls[0][0])
+        with open(self.out, encoding="utf-8-sig") as file:
+            self.assertNotIn("headline", file.readline())
+
     def test_waits_when_told_to(self):
         result = self.run_script(lambda _, n: (429, {"Retry-After": "1"}, {"message": "Too many"}) if n == 1 else page([ad(1)]))
         self.assertEqual((result.returncode, len(self.rows())), (0, 1), result.stderr)

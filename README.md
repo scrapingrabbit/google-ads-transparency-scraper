@@ -14,6 +14,7 @@ export SCRAPINGRABBIT_API_KEY=your_key
 
 python google_ads.py nike.com
 python google_ads.py nike.com --region us --format text --pages 10
+python google_ads.py nike.com --format text --text
 python google_ads.py AR16735076323512287233 --out nike.csv
 ```
 
@@ -46,6 +47,8 @@ Ads come in order of last shown, so a new ad can be on a page you did not read. 
 | `total_days_shown` | Number of days it was shown |
 | `image` | Address of a picture of the ad. Often empty for image and video ads |
 | `link` | The ad in the Transparency Center |
+| `headline`, `description`, `display_url` | The words of a text ad, only with `--text` |
+| `text_status` | Only with `--text`: `read`, `unreadable`, or `not_checked` when there was no time for it |
 
 An ad that has run for months is often one the company is happy with, so sort by `total_days_shown` first.
 
@@ -55,7 +58,7 @@ An ad that has run for months is often one the company is happy with, so sort by
 - One page is one API call: up to 40 ads, 10 credits. The free credits are enough for about 4,000 ads.
 - The script stops after 3 pages unless you set `--pages`, so a large advertiser does not use up your credits by accident.
 - The Transparency Center does not show spend, clicks or keywords, so this script cannot either.
-- Many text ads come as a picture. The file has the address of that picture, not the words in it.
+- Many text ads come as a picture. With `--text` the API reads the words from it. That takes longer (12 seconds for one page of 40 ads in our test), costs the same, and does not work for every ad: in that test 32 of 40 were read. Words in another script than Latin are not read.
 - When there are too many calls a minute, the script waits as long as the API asks, up to 2 minutes, and goes on. At your daily limit it stops.
 - When a page fails, the script saves the pages before it and says that the file is incomplete. When there is already a file with that name, it stays, and the pages go to `ads.incomplete.csv`.
 

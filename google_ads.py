@@ -108,7 +108,7 @@ def pages_of(target, key, region=None, ad_format=None, pages=3, text=False):
         if not token:
             return
         if page == pages:
-            print(f"Stopped after {pages} pages, there are more. Use --pages to read further.", file=sys.stderr)
+            print(f"Stopped after {pages} page{'' if pages == 1 else 's'}, there are more. Use --pages to read further.", file=sys.stderr)
             return
         params["page_token"] = token
 
